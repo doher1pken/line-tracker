@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Line Takt & ETA Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .active-input {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col justify-between p-4 selection:bg-transparent">
+
+    <header class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center shadow-lg">
+        <div>
+            <h1 class="text-xs uppercase tracking-wider text-slate-400 font-bold">Assembly Tracking System</h1>
+            <div class="flex items-center gap-2 mt-1">
+                <span id="shift-badge" class="px-2 py-0.5 rounded text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">Detecting...</span>
+                <span id="line-status-badge" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Line Running</span>
+            </div>
+        </div>
+        <div class="text-right">
+            <div id="live-clock" class="text-xl font-mono font-bold text-slate-200">00:00:00</div>
+            <div id="live-date" class="text-xs text-slate-400">---</div>
+        </div>
+    </header>
+
+    <main class="grid grid-cols-3 gap-3 my-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center">
+            <span class="text-xs text-slate-400 block mb-1">Delta Jobs</span>
+            <div id="display-delta" class="text-2xl font-mono font-black text-amber-400">--</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center">
+            <span class="text-xs text-slate-400 block mb-1">Target ETA</span>
+            <div id="display-eta" class="text-2xl font-mono font-black text-emerald-400">--:--</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center">
+            <span class="text-xs text-slate-400 block mb-1">Countdown</span>
+            <div id="display-countdown" class="text-2xl font-mono font-black text-rose-400">--:--:--</div>
+        </div>
+    </main>
+
+    <section class="grid grid-cols-2 gap-3 mb-3">
+        <div id="wrapper-current" onclick="setActiveInput('current')" class="bg-slate-900 border-2 border-slate-800 rounded-xl p-3 cursor-pointer transition active-input">
+            <label class="text-xs font-bold text-slate-400 block mb-1 uppercase">Current Track #</label>
+            <div id="input-current" class="text-3xl font-mono font-bold text-white tracking-wider"></div>
+        </div>
+        <div id="wrapper-target" onclick="setActiveInput('target')" class="bg-slate-900 border-2 border-slate-800 rounded-xl p-3 cursor-pointer transition">
+            <label class="text-xs font-bold text-slate-400 block mb-1 uppercase">Target Track #</label>
+            <div id="input-target" class="text-3xl font-mono font-bold text-white tracking-wider"></div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-3 gap-2 class mb-3 flex-grow">
+        <button onclick="pressKey('1')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">1</button>
+        <button onclick="pressKey('2')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">2</button>
+        <button onclick="pressKey('3')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">3</button>
+        <button onclick="pressKey('4')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">4</button>
+        <button onclick="pressKey('5')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">5</button>
+        <button onclick="pressKey('6')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">6</button>
+        <button onclick="pressKey('7')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">7</button>
+        <button onclick="pressKey('8')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">8</button>
+        <button onclick="pressKey('9')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">9</button>
+        <button onclick="pressKey('CLEAR')" class="bg-rose-950/40 border border-rose-900/50 text-rose-400 active:bg-rose-900/60 text-lg font-bold rounded-xl py-4 transition shadow-md">CLR</button>
+        <button onclick="pressKey('0')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-2xl font-bold rounded-xl py-4 transition shadow-md">0</button>
+        <button onclick="pressKey('BACK')" class="bg-slate-800 border border-slate-700 active:bg-slate-700 text-xl font-bold rounded-xl py-4 transition shadow-md flex items-center justify-center">⌫</button>
+    </section>
+
+    <footer class="grid grid-cols-4 gap-2">
+        <button onclick="toggleSettings()" class="bg-slate-900 border border-slate-800 active:bg-slate-800 font-semibold rounded-xl text-sm p-4 transition shadow-md col-span-1 flex items-center justify-center">⚙️</button>
+        <button onclick="calculateETA()" class="bg-blue-600 active:bg-blue-500 font-bold rounded-xl text-lg p-4 transition shadow-md col-span-3 text-white uppercase tracking-wider">Calculate ETA</button>
+    </footer>
+
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-4">Line Parameters</h3>
+            <div class="mb-4">
+                <label class="text-xs text-slate-400 font-semibold block mb-2">LINE TAKT SPEED (SECONDS PER VEHICLE)</label>
+                <input type="number" id="setting-takt" value="45" class="bg-slate-950 border border-slate-800 rounded-xl p-3 w-full font-mono text-xl text-emerald-400 focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-6">
+                <button onclick="toggleSettings()" class="bg-slate-800 active:bg-slate-700 font-bold rounded-xl py-3 text-sm transition">Cancel</button>
+                <button onclick="saveSettings()" class="bg-emerald-600 active:bg-emerald-500 text-white font-bold rounded-xl py-3 text-sm transition">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentActiveField = 'current';
+        let lineTaktSpeed = 45; // Default: 45 seconds per car
+        let computedETATimestamp = null;
+
+        // Exact Break / Lunch Configuration mapping from General Assembly Shift Matrix
+        const breakSchedules = [
+            // Midnights
+            { name: "MN 1st Break", start: [1, 35], end: [1, 44] },
+            { name: "MN Lunch", start: [3, 35], end: [3, 57] },
+            { name: "MN 2nd Break", start: [6, 5], end: [6, 14] },
+            // Days
+            { name: "Days 1st Break", start: [9, 35], end: [9, 44] },
+            { name: "Days Lunch", start: [11, 35], end: [11, 57] },
+            { name: "Days 2nd Break", start: [14, 5], end: [14, 14] },
+            // Afternoons
+            { name: "Aft 1st Break", start: [17, 35], end: [17, 44] },
+            { name: "Aft Lunch", start: [19, 35], end: [19, 57] },
+            { name: "Aft 2nd Break", start: [22, 5], end: [22, 14] }
+        ];
+
+        // System Core Tick Loop (Runs once per second)
+        setInterval(() => {
+            const now = new Date();
+            
+            // Render Live Header Time Clock
+            document.getElementById('live-clock').innerText = now.toTimeString().split(' ')[0];
+            document.getElementById('live-date').innerText = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            
+            // Dynamic Shift Window Evaluation
+            const currentShift = getActiveShiftString(now);
+            const shiftBadge = document.getElementById('shift-badge');
+            shiftBadge.innerText = `${currentShift} Shift`;
+
+            // Detect Line Stoppages (Breaks/Lunches)
+            const currentBreak = checkActiveLineStoppage(now);
+            const statusBadge = document.getElementById('line-status-badge');
+            if (currentBreak) {
+                statusBadge.innerText = `Line Stopped: ${currentBreak.name}`;
+                statusBadge.className = "px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30 animate-pulse";
+            } else {
+                statusBadge.innerText = "Line Running";
+                statusBadge.className = "px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            }
+
+            // Execute dynamic target countdown refresh
+            updateCountdownTimer(now);
+        }, 1000);
+
+        function getActiveShiftString(date) {
+            const h = date.getHours();
+            const m = date.getMinutes();
+            const timeInMins = h * 60 + m;
+
+            const daysStart = 7 * 60 + 35;       // 07:35
+            const afternoonsStart = 15 * 60 + 35; // 15:35
+            const midnightsStart = 23 * 60 + 35;  // 23:35
+
+            if (timeInMins >= daysStart && timeInMins < afternoonsStart) return "Days";
+            if (timeInMins >= afternoonsStart && timeInMins < midnightsStart) return "Afternoons";
+            return "Midnights";
+        }
+
+        function checkActiveLineStoppage(date) {
+            const h = date.getHours();
+            const m = date.getMinutes();
+            const currentTotalMins = h * 60 + m;
+
+            for (let block of breakSchedules) {
+                const startTotalMins = block.start[0] * 60 + block.start[1];
+                const endTotalMins = block.end[0] * 60 + block.end[1];
+                if (currentTotalMins >= startTotalMins && currentTotalMins < endTotalMins) {
+                    return block;
+                }
+            }
+            return null;
+        }
+
+        // Target-Field Focus Selector Switch
+        function setActiveInput(field) {
+            currentActiveField = field;
+            document.getElementById('wrapper-current').className = `bg-slate-900 border-2 border-slate-800 rounded-xl p-3 cursor-pointer transition ${field === 'current' ? 'active-input' : ''}`;
+            document.getElementById('wrapper-target').className = `bg-slate-900 border-2 border-slate-800 rounded-xl p-3 cursor-pointer transition ${field === 'target' ? 'active-input' : ''}`;
+        }
+
+        // Numeric Keypad Processing Logic
+        function pressKey(key) {
+            const targetElement = document.getElementById(`input-${currentActiveField}`);
+            if (key === 'CLEAR') {
+                targetElement.innerText = '';
+            } else if (key === 'BACK') {
+                targetElement.innerText = targetElement.innerText.slice(0, -1);
+            } else {
+                if (targetElement.innerText.length < 8) { // Prevents line overflows
+                    targetElement.innerText += key;
+                }
+            }
+        }
+
+        // Advanced Chrono-Timeline Calculation Engine
+        function calculateETA() {
+            const curTrack = parseInt(document.getElementById('input-current').innerText);
+            const nxtTrack = parseInt(document.getElementById('input-target').innerText);
+
+            if (isNaN(curTrack) || !nxtTrack) {
+                alert("Please enter structural track numbers into both active registers.");
+                return;
+            }
+
+            // 1. Delta Vehicle Processing Rule
+            const deltaVehicles = (nxtTrack - curTrack) / 10;
+            document.getElementById('display-delta').innerText = deltaVehicles.toFixed(1);
+
+            if (deltaVehicles <= 0) {
+                document.getElementById('display-eta').innerText = "ARRIVED";
+                computedETATimestamp = null;
+                return;
+            }
+
+            // 2. Net Required Plant Production Duration Window
+            let remainingProductionSeconds = Math.round(deltaVehicles * lineTaktSpeed);
+
+            // 3. Step forward second-by-second factoring non-production intervals
+            let scanPointer = new Date();
+            
+            while (remainingProductionSeconds > 0) {
+                scanPointer.setSeconds(scanPointer.getSeconds() + 1);
+                
+                // If line isn't stopped by a plant break interval, deduct runtime
+                if (!checkActiveLineStoppage(scanPointer)) {
+                    remainingProductionSeconds--;
+                }
+            }
+
+            computedETATimestamp = scanPointer;
+            document.getElementById('display-eta').innerText = scanPointer.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        }
+
+        function updateCountdownTimer(now) {
+            const container = document.getElementById('display-countdown');
+            if (!computedETATimestamp) {
+                container.innerText = "--:--:--";
+                return;
+            }
+
+            const totalDiffMilliseconds = computedETATimestamp - now;
+
+            if (totalDiffMilliseconds <= 0) {
+                container.innerText = "00:00:00";
+                container.className = "text-2xl font-mono font-black text-emerald-400 animate-bounce";
+                return;
+            }
+
+            container.className = "text-2xl font-mono font-black text-rose-400";
+            
+            const hours = Math.floor(totalDiffMilliseconds / 3600000);
+            const minutes = Math.floor((totalDiffMilliseconds % 3600000) / 60000);
+            const seconds = Math.floor((totalDiffMilliseconds % 60000) / 1000);
+
+            container.innerText = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        // Configuration Control UI Hooks
+        function toggleSettings() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.toggle('hidden');
+            document.getElementById('setting-takt').value = lineTaktSpeed;
+        }
+
+        function saveSettings() {
+            const newTakt = parseInt(document.getElementById('setting-takt').value);
+            if (newTakt > 0) {
+                lineTaktSpeed = newTakt;
+                toggleSettings();
+                if(document.getElementById('input-current').innerText && document.getElementById('input-target').innerText) {
+                    calculateETA(); // Recalculate instantly if metrics exist
+                }
+            }
+        }
+    </script>
+</body>
+</html>
